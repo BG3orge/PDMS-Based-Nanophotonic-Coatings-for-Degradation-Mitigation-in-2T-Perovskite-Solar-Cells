@@ -942,6 +942,9 @@ if __name__ == "__main__":
     _finalize_fig(fig, "Figures/Overall_Solutions_Comparison.png")
 
     generate_summary_table(comparison_metrics)
+    
+### THIS IS WHERE YOU SWITCH TO INCLUDING REAL WORLD VARIABLES IN THE MODEL. EXECUTE SEPERATELY!!!!
+
 
 ## IMPORTS
 import sys
@@ -1203,7 +1206,7 @@ def compute_coating_benefits(
     T_uv_avg = float(np.clip(uv_flux_trans / uv_flux_total, 0.0, 1.0))
     uv_blocking_pct = (1.0 - T_uv_avg) * 100.0
 
-    # 2. Thermalization Heat Load Saved by Reflecting UV (<400 nm) & Sub-Bandgap NIR (>1120 nm)
+    # 2. Thermalization Heat Load Saved by Reflecting UV (<400 nm) & Sub-Bandgap NIR (>1120 nm) ## how does UV thermalize?
     therm_mask = ((wl_nm >= 280.0) & (wl_nm < 400.0)) | ((wl_nm > 1120.0) & (wl_nm <= 4000.0))
     Q_therm_saved = float(trapezoid(R_spectrum[therm_mask] * am15g_irrad[therm_mask], wl_nm[therm_mask]))
 
@@ -1313,8 +1316,8 @@ class TMMFilterProblem(ElementwiseProblem):
                 + [self.nk_cache["SiO2"][idx]]
             )
             optics = coh_tmm("s", n_layers, d_list, 0.0, lam)
-            R_arr[idx] = optics["R"]
-            T_arr[idx] = optics["T"]
+            R_arr[idx] = optics["R"] # reflectance
+            T_arr[idx] = optics["T"] # transmittance
             E_arr[idx] = max(0.0, 1.0 - R_arr[idx] - T_arr[idx])
 
         # 1. LWIR radiative cooling emissivity (8-13 um)
@@ -1587,7 +1590,7 @@ def execute_phase3_pipeline(stack_mats, filter_d, mode_name, safe_name):
 
     solar_weight = np.exp(-((wl_nm_filter - 500.0) / 600.0) ** 2)
     solar_weight[wl_nm_filter > 2500.0] = 0.0
-    solar_weight /= trapezoid(solar_weight, wl_nm_filter * 1e-9)
+    solar_weight /= trapezoid(solar_weight, wl_nm_filter * 1e-9) ## WHAT IS TRAPEZOID
     alpha_solar = trapezoid(E_300 * solar_weight, wl_nm_filter * 1e-9)
 
     win_mask = (wl_nm_filter >= e_min) & (wl_nm_filter <= e_max)
