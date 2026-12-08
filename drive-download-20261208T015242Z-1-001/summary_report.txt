@@ -1,0 +1,126 @@
+[S0] FIX LOG (all fixes are applied before any test runs)
+[S0] FIX 1  Convection sign (Fan 9/13, SiO2/TiO2 9/26, Phase III 11/19). Air at T_amb adds h_c*(T_amb - T_dev) to a sub-ambient device, so net = P_rad - P_sun - h_c*(T_amb - T_dev). See net_cooling_power().
+[S0] FIX 2  Phase 1 (10/17) electrical/heat split: removed the extra x10. Absorbed W/m2/nm x (lambda q/hc) is already A/m2/nm, and A/m2/nm x V is W/m2/nm.
+[S0] FIX 3  Phase 4 heat balance: all sunlight the coating reflects (280-4000 nm) is removed from the heat load, not only UV + NIR. Reflected 400-1120 nm light no longer counts as cell heat. See coating_model().
+[S0] FIX 4  One tandem stack for Phase 1 and Phase 4 (3 mm glass everywhere; Phase 4 used 300 nm). The 3 mm glass is treated incoherently with tmm.inc_tmm: under sunlight it has no interference fringes, and the coherent version produced fringes ~0.05 nm apart that a 1.8 nm grid cannot resolve. The Run B optimizer keeps your fast approximation (coating transmission x stack absorption), with the stack absorption now computed from inside the thick glass so the air/glass reflection is not counted twice. GLASS_TREATMENT = 'coherent' reproduces the original.
+[S0] FIX 5  Manufacturing: stresses are no longer summed in MPa as absolute values. The fixed aggregate is the signed stress-thickness sum (N/m) and the Stoney substrate curvature. The Phase 4 winner (Mode 5) is now analyzed.
+[S0] FIX 6  Every random draw is seeded (the roughness maps were unseeded).
+[S0] FIX 7  'Thermal load saved' integrated two separate bands (280-400 and 1120-4000 nm) in one trapezoid call, which bridged the 400-1120 nm gap with a spurious trapezoid. Now two integrals. See spectral_quantities().
+[S0] FIX 8  PDMS script: solar-weighted averages summed points on the non-uniform ASTM grid (0.5/1/5 nm), under-weighting 1700-4000 nm five-fold, where PDMS absorbs. Now a trapezoid integral.
+[S0] FIX 9  'Heat' in the electrical/heat split used the sum of tmm.absorp_in_each_layer, which includes reflected and transmitted light (it always sums to 1). Now absorbed light only.
+[S0] FIX 10 Phase 4 baseline power was read at 24.39 C (nearest grid point), now exactly 25 C (about 0.15% change).
+[S0] FIX 11 PDMS cloudy-sky and extreme-UV cooling values are reported signed instead of clipped at 0.
+[S0] FIX 12 Roughness generator: its filter used cycles/nm where radians/nm were needed, so the correlation length was 12/(pi*sqrt(2)) = 2.7 nm instead of 12 nm. Section 9 tests both and keeps the corrected filter.
+[S0] Not fixable in code: the Fan file never computes its transient rate / sub-ambient drop / critical threshold, and the degradation-kinetics script was not uploaded. Section 3 runs the like-with-like test instead; Section 7 uses the data-sheet table.
+[S0] Libraries: tmm ?, pvlib 0.16.1, pymoo 0.6.2, scipy 1.16.3, statsmodels 0.15.0, scikit-posthocs 0.18.0. Parallel workers: 1.
+[S1] SECTION 1 - 2t_pv_graph_models_9_5_26.py (prototype tandem)
+[S1] TEST 1.1  Structural comparison of absorption-edge models (incoherent glass, 298.15 K)
+[S1]    Edge SHAPE alone (step vs sigmoid, same Eg) changes tandem Jsc by -5.95%; edge POSITION alone (1.68/1.12 eV vs Varshni Eg) by -3.15%: the model-form uncertainty of the edge assumption.
+[S1] TEST 1.2  Wavelength-grid convergence: 30 randomly jittered 500-point grids per model
+[S1]    10/17 model with coherent glass on the original grid: Jsc_perov = 16.344, Jsc_si = 18.756 mA/cm2 (data sheet 16.344 / 18.756).
+[S1]    Noise floor from the grid: coherent 3 mm glass SD = 0.0430 mA/cm2; incoherent (fixed) SD = 2.80e-02 mA/cm2. Report Jsc to no more decimals than the coherent SD allows.
+[S2] SECTION 2 - updated_phase_1__part_a__10_17_26.py (temperature sweep)
+[S2] TEST 2.1  Slopes with 95% confidence intervals (statsmodels OLS; the CI measures how linear the model is, not noise)
+[S2]    Check the residual plot: a curved pattern means the slope depends on the temperature range, so quote the range it applies to.
+[S2] TEST 2.2  Bland-Altman agreement, Varshni vs Bose-Einstein (equivalence margins set in CONFIG)
+[S2]    Dotted red lines are the margins. 'Equivalent' only if both 95% limits of agreement sit inside them.
+[S2] TEST 2.3  One-sample z-tests against measured literature values
+[S2]    SKIPPED power_temp_coeff_pct_per_K: fill LITERATURE['power_temp_coeff_pct_per_K'] (value and 1-sigma) from Wang et al. 2025 [6]: measured tandem power temperature coefficient (%/K).
+[S2]    SKIPPED perov_dEg_dT_eV_per_K: fill LITERATURE['perov_dEg_dT_eV_per_K'] (value and 1-sigma) from Foley et al. 2015 [48]: measured MAPbI3 dEg/dT (eV/K).
+[S2] FIXED RE-RUN 2.4  Electrical / heat split at 298.15 K with FIX 2 (no x10) and FIX 9 (absorbed light only)
+[S2]    Baseline (fixed model): Jsc_perov = 16.321, Jsc_si = 18.756, tandem = 16.321, mismatch = 2.436 mA/cm2
+[S2]    Peak electrical density 0.537 W/m2/nm at 669.7 nm; largest heat contribution 0.0549 C/nm at 482.2 nm.
+[S2]    Power with Jsc held constant: 29.59 mW/cm2 at -40 C -> 21.82 at +85 C (-26.3%; original 29.63 -> 21.85)
+[S3] SECTION 3 - fan_group_initial_validation_9_13_26.py (Fan cooler replication)
+[S3] FIXED RE-RUN 3.0  Spectra with tmm.coh_tmm: solar absorption 0.2836 (data sheet 0.2836), window emissivity 0.4963 (data sheet 0.4963)
+[S3]    Max convection coefficient that still allows net cooling at 800 W/m2: none (net is negative even with no convection).
+[S3] TEST 3.1  Full-spectrum goodness of fit vs the published Fan spectrum
+[S3]    SKIPPED: 'fan_digitized_emissivity.csv' not found. Digitize the published curve (e.g. WebPlotDigitizer), save it with columns wavelength_um, emissivity next to this script, and rerun.
+[S3] TEST 3.2  Like-with-like check of the ~40 K drop: no sun, vacuum chamber, equilibrium solved spectrally (scipy.optimize.brentq)
+[S3]    Model drop with no sun and no heat leak: 68.1 K vs Fan's reported 40 K. The rows with a small heat leak show how sensitive this is to the chamber.
+[S3] TEST 3.3  Sensitivity analysis (+/-10% one at a time, then 500 Monte Carlo draws, all at once)
+[S3]    95% interval under +/-10% uncertainty: solar absorption [0.2770, 0.2948], window emissivity [0.3689, 0.5304]
+[S3]    Spearman correlation with window emissivity: w0 +0.52, f_osc +0.40, d_Si3N4 +0.40, d_Si +0.33, eps_inf +0.07, d_Al -0.00, gamma0 +0.00
+[S3] TEST 3.4  Near-optimal region of the 40 x 40 grid search (8-13 um mean emissivity)
+[S3]    Best: Si3N4 385 nm, Si 587 nm, emissivity 0.838. Grid steps are 37.2 nm and 48.7 nm, so the optimum is only known to that precision.
+[S3]    6 of 1600 pairs are within 1% of the best: Si3N4 310-422 nm, Si 587-636 nm. Report this region, not a single point.
+[S4] SECTION 4 - sio2tio2_generation_9_26_26.py (20-layer TiO2/SiO2 by differential evolution)
+[S4] TEST 4.1  Multi-seed replication: 10 seeds, maxiter=35, popsize=6 (as in your script; transmission band 200-1100 nm - set PHASE2_T_BAND if you typed another)
+[S4]    final_loss: median 10.6237 (IQR 10.3829-11.1607); seed 42 = 11.1884
+[S4]    e_win: median 0.7823 (IQR 0.7761-0.7925); seed 42 = 0.7585
+[S4]    alpha_gauss: median 0.0830 (IQR 0.0830-0.0830); seed 42 = 0.0830
+[S4]    1 of 10 runs were still improving by >1% in their last 5 generations (not converged: raise maxiter).
+[S4] TEST 4.2  One-sample Wilcoxon signed-rank tests against the Fan design (like-with-like definitions)
+[S4]    alpha_plain uses Fan's definition (plain 0.3-2.5 um average); alpha_gauss uses the Gaussian solar weight. Compare like with like. The median difference is the effect size to report.
+[S4] TEST 4.3  Database vs analytical n,k (paired over the same designs)
+[S4]    Database pages: SiO2: Malitson, TiO2: Siefke. Wavelengths where the database supplied BOTH n and k (as your script required): TiO2 100%, SiO2 0%.
+[S4]    e_win: median paired difference (database - model) -0.0398, range [-0.0816, +0.0086], Wilcoxon signed-rank p = 0.0273
+[S4]    alpha_gauss: median paired difference (database - model) -0.0130, range [-0.0256, +0.0013], Wilcoxon signed-rank p = 0.00391
+[S4]    T_pass_mean: median paired difference (database - model) +0.0264, range [-0.0441, +0.0844], Wilcoxon signed-rank p = 0.084
+[S5] SECTION 5 - pdms_optical_properties_analysis.py (freestanding PDMS)
+[S5] FIXED RE-RUN 5.0  Original weighting: optimum 535.57 um (data sheet 535.57), emissivity 0.9264 (0.9264), solar absorption 0.0176 (0.0601)
+[S5]    With FIX 8: optimum 535.57 um, emissivity 0.9264, solar absorption 0.0459
+[S5]    Cooling metrics (fixed): net_clear_sky_W_m2 = +64.753, transient_K_per_min = +5.122, max_sub_ambient_drop_K = +9.477, critical_h_W_m2K_at_5K = +12.951, full_cloud_W_m2_signed = -45.875, extreme_uv_W_m2_signed = +57.871
+[S5] TEST 5.1  Saturation fit: emissivity(d) = eps_max * (1 - exp(-d / d0))  (scipy curve_fit)
+[S5]    eps_max = 0.8770 (95% CI 0.8615-0.8926); d0 = 7.29 um (95% CI 6.72-7.86); 95%-of-plateau thickness 3*d0 = 21.9 um. The CI reflects how well this shape fits the model curve (the thicknesses are not independent samples).
+[S5] TEST 5.2  Near-optimal interval (200 thicknesses, 10-1000 um) and weight sensitivity
+[S5]    If the optimum moves a lot between w = 1, 2 and 3, the optimum thickness is a product of the weighting choice, not of the physics.
+[S5] TEST 5.3  Coherent (tmm.coh_tmm) vs incoherent (tmm.inc_tmm) film, paired by thickness
+[S5]    Max |incoherent - coherent|: emissivity 0.0255, solar absorption 0.0001, solar transmittance 0.0243. At the fixed optimum (535.6 um): +0.0000, -0.0000, -0.0011. Coherent is right for films well under ~1 um; incoherent for thick films under sunlight.
+[S5]    (Wilcoxon signed-rank across the 60 thicknesses for emissivity: p = 0.031; thicknesses are not independent samples, so treat this p-value as descriptive.)
+[S5] TEST 5.4  Agreement with Zhou et al. 2019
+[S5]    SKIPPED: 'zhou_pdms_emissivity.csv' not found. Digitize the published curve (e.g. WebPlotDigitizer), save it with columns wavelength_um, emissivity next to this script, and rerun.
+[S6] SECTION 6 - potential_phase_iii_script_11_19_26.py (PDMS metal-dielectric stacks)
+[S6] TEST 6.1  10 seeds per architecture (DE maxiter=80, popsize=12 + L-BFGS-B, as in your script)
+[S6]    PDMS/Al2O3/Al/Al2O3, seed 42: mean passband T 0.4695, peak net cooling -115.4 W/m2 with FIX 1
+[S6]    PDMS/HfO2/Al/HfO2, seed 42: mean passband T 0.4403, peak net cooling -114.3 W/m2 with FIX 1
+[S6]    PDMS/Al2O3/Al/SiO2/Al/Al2O3, seed 42: mean passband T 0.2054, peak net cooling -241.5 W/m2 with FIX 1
+[S6]    Kruskal-Wallis p < 0.05: at least one architecture differs. Then only pairs with Dunn p_holm < 0.05 differ reliably; any other ranking is within optimizer variation.
+[S6] TEST 6.2  Fabrication-tolerance Monte Carlo (300 draws per architecture; 1-sigma tolerances in CONFIG)
+[S6] TEST 6.3  Angular stability: solar-weighted passband transmittance and long-wave edge (last wavelength above half the passband peak) per angle, s and p averaged
+[S7] SECTION 7 - Pre-phase 4 degradation kinetics (data-sheet values)
+[S7]    Read these results with care: the 'data' are your kinetics model's own output, so the fits recover the growth law built into that model. They test internal consistency, not real PbI2 growth.
+[S7] TEST 7.1  log(D - 5 nm) = log k + n log t for each UV index (statsmodels OLS, 5 points each)
+[S7]    If 0.5 lies inside the CI, the data are consistent with diffusion-limited sqrt(t) coarsening.
+[S7] TEST 7.2  Model comparison (AICc corrects AIC for small samples; lower is better)
+[S7]    AICc is undefined (NaN) for the 3-parameter model with only 5 points; compare it with AIC/BIC. delta_AICc < 2 means two models are about equally supported.
+[S7] TEST 7.3  ANCOVA (statsmodels anova_lm): does the exponent n differ between UV indexes?
+[S7]    Shared exponent n = 0.446. F = 0.00247, p = 1. p > 0.05 supports 'higher UV mainly speeds growth up' (k changes, n does not); p < 0.05 means the exponent also changes.
+[S8] SECTION 8 - copy_of_phase_4_script_1.py (NSGA-II, Run A and Run B)
+[S8] TEST 8.1  Multi-seed NSGA-II: 10 seeds x 10 optimized modes x 2 runs (pop 40, 20 offspring, 30 generations, as in your script)
+[S8]    200 optimizer runs finished (42.3 min this session)
+[S8] TEST 8.2  Hypervolume of each Pareto front (pymoo HV, one common reference point per run)
+[S8]    Run A: Kruskal-Wallis H = 90.5, p = 1.27e-15; highest median hypervolume: Mode 1
+[S8]    Run A key pair Mode 5 vs Mode 4: Mann-Whitney p = 0.000183 (Holm 0.000548), A12 = 0.00
+[S8]    Run A key pair Mode 5 vs Mode 9: Mann-Whitney p = 0.000183 (Holm 0.000548), A12 = 0.00
+[S8]    Run A key pair Mode 5 vs Mode 10: Mann-Whitney p = 0.000183 (Holm 0.000548), A12 = 0.00
+[S8]    Run B: Kruskal-Wallis H = 95.0, p = 1.63e-16; highest median hypervolume: Mode 8
+[S8]    Run B key pair Mode 5 vs Mode 4: Mann-Whitney p = 0.000183 (Holm 0.000548), A12 = 1.00
+[S8]    Run B key pair Mode 5 vs Mode 9: Mann-Whitney p = 0.000183 (Holm 0.000548), A12 = 0.00
+[S8]    Run B key pair Mode 5 vs Mode 10: Mann-Whitney p = 0.000183 (Holm 0.000548), A12 = 1.00
+[S8] TEST 8.3  One-sample Wilcoxon: does each coating beat the unprotected cell? (Holm across 10 modes)
+[S8]    With 10 seeds the smallest attainable two-sided p is 0.002; set QUICK_MODE = False (10 seeds) for the final numbers.
+[S8] TEST 8.4  Paired Monte Carlo over the coating-model assumptions (5000 draws; ranges in MC_RANGES are placeholders - replace them with cited ranges)
+[S8]    Mode 5 minus unprotected, 5-year power: nominal +3.83 mW/cm2, 95% interval [+0.99, +9.07], P(Mode 5 wins) = 1.000
+[S8]    Temperature reduction: nominal 14.01 C, 95% interval [6.35, 24.67] C
+[S8]    Degradation reduction: nominal 6.81 percentage points (76% relative), 95% interval [1.52, 25.35] points
+[S8]    Ranking stability: mean Kendall tau vs the nominal ranking = 0.95; identical ranking in 23.0% of draws.
+[S8] TEST 8.5  Sobol global sensitivity (scipy.stats.sobol_indices, n = 4096, bootstrap 95% CIs)
+[S8]    Assumptions that drive the Mode 5 advantage most (total-order index): h_conv, D0_annual, Ea_PbI2_eV. Calibrate these first and name them in your Limitations.
+[S8] TEST 8.6  Crossover time: when does Mode 9 (chirped) overtake Mode 5? (instantaneous power, exponential decay)
+[S8]    Nominal crossover 16.2 years (original claim ~17). Crossover happens in 100.0% of draws; median 20.8 y, 95% interval [7.1, 55.8] y; P(within 25 years) = 0.638
+[S8] TEST 8.7  Weight sensitivity of the compromise pick (seed-42 fronts reused; pymoo ASF; Kendall's tau)
+[S8]    Run A: Kendall tau between the ranking at weights (0.3, 0.7) and at (0.5, 0.5) = 1.00 (1 = identical ranking)
+[S8]    Run A: Kendall tau between the ranking at weights (0.7, 0.3) and at (0.5, 0.5) = 0.78 (1 = identical ranking)
+[S8]    Run B: Kendall tau between the ranking at weights (0.3, 0.7) and at (0.5, 0.5) = 0.89 (1 = identical ranking)
+[S8]    Run B: Kendall tau between the ranking at weights (0.7, 0.3) and at (0.5, 0.5) = 0.93 (1 = identical ranking)
+[S9] SECTION 9 - pre_phase_4_manufacturing_constraints.py (stress, roughness)
+[S9] FIXED RE-RUN 9.0 / 9.1  Your metric (sum of |stress|) vs the fixed metric (signed stress-thickness + Stoney)
+[S9]    Each layer's stress is its own; what bends the substrate is the stress-thickness sum, which sets the Stoney curvature and wafer bow. Positive = tensile.
+[S9] TEST 9.2  Monte Carlo on material properties (5000 draws, same draw for every stack)
+[S9]    Ranking by |stress-thickness| identical in 0.6% of draws; mean Kendall tau 0.74. Spreads: modulus +/-25%, CTE +/-30%, Poisson +/-0.05 (replace with thin-film ranges).
+[S9] TEST 9.3  Roughness generator check (200 seeded surfaces per case; target RMS 2 nm, correlation length 12 nm; one-sample t-test)
+[S9]    The 100x100 domain biases the measured length slightly low (finite size); the 400x400 row removes that.
+[S10] SECTION 10 - headline claims, reporting fix and run record
+[S10] REPORTING FIX: 9.42 -> 1.71 %/yr is a drop of 7.71 PERCENTAGE POINTS, an 82% relative reduction (7.71 / 9.42). Write 'by 7.71 percentage points (82%)', not 'by 7.71%'.
+[S10] Run record written to /content/drive/MyDrive/Stats_Results/RUN_INFO.md (seeds, package versions, settings).

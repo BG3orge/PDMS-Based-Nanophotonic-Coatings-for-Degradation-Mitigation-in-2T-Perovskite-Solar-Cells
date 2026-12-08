@@ -1,0 +1,6 @@
+claim,original,rerun_fixed_model,uncertainty
+15-layer DBR beats the unprotected cell on 5-year power,22.27 vs 18.04 mW/cm2 (+4.23),+3.83 mW/cm2,"95% MC interval [+0.99, +9.07]; P(wins) = 1.000"
+Operating-temperature reduction,19.39 C,14.01 C,"95% MC interval [6.35, 24.67] C"
+UV blocking of the DBR,63.33%,63.72% (median over seeds),seed range 58.1-66.7%
+Degradation-rate reduction,7.71 (reported as %),6.81 percentage points = 76% relative,"95% MC interval [1.52, 25.35] points"
+Chirped DBR overtakes the 15-layer DBR,~17 years,16.2 years,"median 20.8, 95% [7.1, 55.8] y; P(<=25 y) = 0.64"
